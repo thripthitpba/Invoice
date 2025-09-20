@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thripathi Printers Invoice Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; color: #000; }
+    h1 { margin-bottom: 20px; }
+
+    .customer-box {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+    }
+    .customer-box span { font-weight: bold; }
+
+    input, textarea { padding: 6px; font-size: 14px; }
+    textarea { resize: vertical; }
+
+    #items-container { margin-top: 15px; }
+
+    .item-row {
+        display: grid;
+        grid-template-columns: 40px 1fr 60px 80px 60px;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+        padding: 5px 0;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .item-row:nth-child(even) { background: #f9f9f9; }
+
+    .btn { padding: 6px 12px; cursor: pointer; border: none; border-radius: 4px; font-size: 12px; }
+    .add-btn { background: #28a745; color: #fff; }
+    .remove-btn { background: #dc3545; color: #fff; }
+    .submit-btn { background: #007bff; color: #fff; margin-top: 20px; padding: 10px 20px; font-size: 14px; }
+
+    .totals-box { margin-top: 20px; display: flex; flex-direction: column; width: 250px; }
+    .totals-box label { margin-bottom: 4px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Thripathi Printers Invoice Generator</h1>
+
+<div class="customer-box">
+    <span>Billed To:</span>
+    <input type="text" id="customer-name" placeholder="Customer Name" style="width: 150px;">
+    <input type="text" id="customer-address" placeholder="Customer Address" style="width: 180px;">
+    <span>Invoice No:</span>
+    <input type="text" id="invoice-no" style="width: 90px;">
+    <span>Date:</span>
+    <input type="text" id="invoice-date" style="width: 100px;">
+</div>
+
+<div id="items-container">
+    <div class="item-row">
+        <span class="item-number">1</span>
+        <textarea class="description" placeholder="Description" rows="2"></textarea>
+        <input type="number" class="quantity" min="1" value="1">
+        <input type="number" class="rate" min="0" step="0.01" oninput="updateTotals()">
+        <button class="btn remove-btn" onclick="removeItem(this)">- Remove</button>
+    </div>
+</div>
+
+<button class="btn add-btn" onclick="addItem()">+ Add Item</button>
+
+<div class="totals-box">
+    <label>Total: <span id="total-display">0.00</span></label>
+</div>
+
+<button class="btn submit-btn" onclick="generateInvoice()">Generate & Download PDF</button>
+
+<script>
+let storedInvoice = localStorage.getItem('lastInvoiceCounter');
+let invoiceCounter = storedInvoice ? parseInt(storedInvoice) + 1 : 1001;
+document.getElementById('invoice-no').value = `INV-${invoiceCounter}`;
+document.getElementById('invoice-date').value = new Date().toLocaleDateString();
+
+function addItem() {
+    const container = document.getElementById('items-container');
+    const row = createRow();
+    container.appendChild(row);
+    updateItemNumbers();
+}
+
+function createRow() {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+        <span class="item-number">0</span>
+        <textarea class="description" placeholder="Description" rows="2"></textarea>
+        <input type="number" class="quantity" min="1" value="1">
+        <input type="number" class="rate" min="0" step="0.01" oninput="updateTotals()">
+        <button class="btn remove-btn" onclick="removeItem(this)">- Remove</button>
+    `;
+    return row;
+}
+
+function removeItem(button) {
+    const container = document.getElementById('items-container');
+    if(container.children.length === 1) return;
+    button.parentElement.remove();
+    updateItemNumbers();
+    updateTotals();
+}
+
+function updateItemNumbers() {
+    const items = document.querySelectorAll('.item-row');
+    items.forEach((row, i) => row.querySelector('.item-number').textContent = i + 1);
+}
+
+function updateTotals() {
+    const rows = document.querySelectorAll('.item-row');
+    let total = 0;
+    rows.forEach(row => {
+        const rate = parseFloat(row.querySelector('.rate').value) || 0;
+        total += rate;
+    });
+    document.getElementById('total-display').textContent = total.toFixed(2);
+}
+
+function generateInvoice() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+        format: 'a5',
+        unit: 'mm',
+        orientation: 'portrait'
+    });
+
+    const name = document.getElementById('customer-name').value;
+    const address = document.getElementById('customer-address').value;
+    let invoiceNo = document.getElementById('invoice-no').value;
+    const invoiceDate = document.getElementById('invoice-date').value;
+
+    let y = 20;
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(25);
+    doc.text("THRIPTHI", 74, y, { align: "center" });
+    y += 4;
+
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(10);
+    doc.text("PRINT | GIFT | DESIGN", 74, y, { align: "center" });
+    y += 4;
+
+    doc.setFontSize(10);
+    doc.setFont("Helvetica", "normal");
+    doc.text("+91 9885 79 7090 | thripthitpba@gmail.com", 74, y, { align: "center" });
+
+    y += 15;
+    doc.setFontSize(11);
+    doc.text(`Billed To: ${name}`, 10, y);
+    y += 5;
+    doc.text(`${address}`, 10, y);
+    y += 7;
+    doc.text(`Invoice No: ${invoiceNo}`, 70, y);
+    doc.text(`Date: ${invoiceDate}`, 140, y, { align: "right" });
+    y += 10;
+
+    doc.setFont("Helvetica", "bold");
+    doc.text("#", 10, y);
+    doc.text("DESCRIPTION", 20, y);
+    doc.text("QTY", 90, y, { align: "center" });
+    doc.text("RATE", 110, y, { align: "center" });
+
+    y += 7;
+    doc.setFont("Helvetica", "normal");
+
+    const rows = document.querySelectorAll('.item-row');
+    let total = 0;
+    rows.forEach((row, i) => {
+        const description = row.querySelector('.description').value;
+        const qty = parseFloat(row.querySelector('.quantity').value) || 0;
+        const rate = parseFloat(row.querySelector('.rate').value) || 0;
+        total += rate;
+
+        // ✅ wrap long text
+        const descLines = doc.splitTextToSize(description, 60);
+
+        doc.text(String(i+1), 10, y);
+        doc.text(descLines, 20, y);
+        doc.text(String(qty), 90, y, { align: "center" });
+        doc.text(rate.toFixed(2), 110, y, { align: "center" });
+
+        y += (descLines.length * 6) + 1; // increase spacing based on wrapped lines
+    });
+
+    const finalTotal = total;
+
+    y += 7;
+    doc.setFont("Helvetica", "bold");
+    doc.text("TOTAL", 90, y, { align: "center" });
+    doc.text(finalTotal.toFixed(2), 110, y, { align: "center" });
+
+    y += 7;
+    drawAmountInWords(doc, `Amount in words: ${numberToWords(finalTotal)} Only`, 120, y, 90);
+
+    y += 15;
+    doc.setFontSize(10);
+    doc.text("ACCOUNT NO: 47680200001488", 10, y);
+    y += 4;
+    doc.text("IFSC NO: BARB0TALIPA", 10, y);
+    y += 4;
+    doc.text("BANK AC NAME: THRIPTHI TALIPARAMBA", 10, y);
+    y += 4;
+    doc.text("BANK NAME: BANKOFBARODA", 10, y);
+    y += 4;
+    doc.text("BRANCH NAME: TALIPARAMBA", 10, y);
+    y += 4;
+    doc.text("AC TYPE: CURRENT", 10, y);
+
+    doc.save(`${invoiceNo}.pdf`);
+
+    // ✅ Fix invoice counter storage
+    invoiceCounter++;
+    localStorage.setItem('lastInvoiceCounter', invoiceCounter);
+    document.getElementById('invoice-no').value = `INV-${invoiceCounter}`;
+    document.getElementById('invoice-date').value = new Date().toLocaleDateString();
+}
+
+// Indian numbering system for amount in words
+function numberToWords(num) {
+    if (num === 0) return "Zero";
+
+    const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+        "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+    const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+    const scales = ["", "Thousand", "Lakh", "Crore"];
+
+    function twoDigits(n) {
+        if (n < 20) return a[n];
+        return b[Math.floor(n / 10)] + (n % 10 !== 0 ? " " + a[n % 10] : "");
+    }
+
+    function threeDigits(n) {
+        let str = "";
+        if (n > 99) {
+            str += a[Math.floor(n / 100)] + " Hundred ";
+            n = n % 100;
+        }
+        if (n > 0) {
+            str += twoDigits(n);
+        }
+        return str.trim();
+    }
+
+    let words = [];
+    let counter = 0;
+    while (num > 0) {
+        let chunk = 0;
+        if (counter === 0) {
+            chunk = num % 1000;
+            num = Math.floor(num / 1000);
+        } else {
+            chunk = num % 100;
+            num = Math.floor(num / 100);
+        }
+        if (chunk) {
+            words.unshift(threeDigits(chunk) + (scales[counter] ? " " + scales[counter] : ""));
+        }
+        counter++;
+    }
+    return words.join(" ").replace(/\s+/g, ' ').trim();
+}
+
+function drawAmountInWords(doc, text, x, y, maxWidth) {
+    let fontSize = 12;
+    doc.setFont("Helvetica", "normal");
+    doc.setFontSize(fontSize);
+    while (doc.getTextWidth(text) > maxWidth && fontSize > 6) {
+        fontSize -= 0.5;
+        doc.setFontSize(fontSize);
+    }
+    doc.text(text, x, y, { align: "right" });
+}
+
+updateTotals();
+</script>
+</body>
+</html>
